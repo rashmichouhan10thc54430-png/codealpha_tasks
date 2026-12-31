@@ -1,12 +1,10 @@
-
-import os
-import requests
+ 
 import gradio as gr
+import requests
 
-print("Welcome to BhashaBridge AI!")
-print("Breaking Language Barriers with AI")
-
+# Available languages
 languages = {
+    "Auto Detect": "auto",
     "English": "en",
     "Hindi": "hi",
     "French": "fr",
@@ -19,37 +17,62 @@ languages = {
 }
 
 
+# Translation function
 def translate_text(text, source, target):
-    url = "https://api.mymemory.translated.net/get"
+
+    if not text.strip():
+        return "Please enter some text first."
+
+    if source == target:
+        return text
+
+    url = "https://translate.googleapis.com/translate_a/single"
 
     params = {
-        "q": text,
-        "langpair": f"{source}|{target}"
+        "client": "gtx",
+        "sl": source,
+        "tl": target,
+        "dt": "t",
+        "q": text
     }
 
     try:
         response = requests.get(
             url,
             params=params,
+            headers={"User-Agent": "Mozilla/5.0"},
             timeout=30
         )
+
         response.raise_for_status()
         data = response.json()
 
-        if data.get("responseStatus") == 200:
-            return data["responseData"]["translatedText"]
-
-        return (
-            "Translation API Error: "
-            + str(data.get("responseDetails", "Please try again later."))
+        translated_text = "".join(
+            part[0]
+            for part in data[0]
+            if part[0]
         )
 
-    except Exception as e:
-        return f"Translation Error: {e}"
+        if translated_text:
+            return translated_text
 
+        return "Translation unavailable. Please try again."
+
+    except requests.exceptions.Timeout:
+        return "Request timed out. Please try again."
+
+    except requests.exceptions.RequestException:
+        return "Translation service is temporarily unavailable."
+
+    except Exception as e:
+        return f"Error: {str(e)}"
+
+
+# Main translation function
 def translate(input_text, source, target):
+
     if not input_text.strip():
-        return "Please enter some text."
+        return "Please enter some text first."
 
     return translate_text(
         input_text,
@@ -57,82 +80,115 @@ def translate(input_text, source, target):
         languages[target]
     )
 
+
+# Swap languages
 def swap_languages(source, target):
+
+    if source == "Auto Detect":
+        return target, "Auto Detect"
+
     return target, source
 
-def clear_all():
-    return "", ""
 
-with gr.Blocks(theme=gr.themes.Soft()) as demo:
+# Clear all fields
+def clear_fields():
 
-    gr.Markdown("""
-    # 🌍 BhashaBridge AI
-    ### Breaking Language Barriers with AI
-    Your Smart Multilingual Translation Partner
-    """)
+    return "", "", "English", "Hindi"
+
+
+# Gradio interface
+with gr.Blocks() as demo:
+
+    gr.Markdown(
+        """
+        # 🌍 BhashaBridge AI
+
+        ### Break Language Barriers with Artificial Intelligence
+
+        Translate text between different languages easily and quickly.
+        """
+    )
 
     with gr.Row():
-        source = gr.Dropdown(
+
+        source_language = gr.Dropdown(
             choices=list(languages.keys()),
             value="English",
-            label="Translate From"
+            label="Source Language"
         )
 
-        target = gr.Dropdown(
+        swap_button = gr.Button("🔄 Swap Languages")
+
+        target_language = gr.Dropdown(
             choices=list(languages.keys()),
             value="Hindi",
-            label="Translate To"
+            label="Target Language"
         )
-
-    swap_btn = gr.Button("🔄 Swap Languages")
 
     input_text = gr.Textbox(
         label="Enter Your Text",
         placeholder="Type your text here...",
-        lines=4
+        lines=5
     )
 
-    with gr.Row():
-        translate_btn = gr.Button(
-            "🌐 Translate",
-            variant="primary"
-        )
-        clear_btn = gr.Button("🧹 Clear")
+    translate_button = gr.Button(
+        "🌐 Translate Now",
+        variant="primary"
+    )
 
     output_text = gr.Textbox(
         label="Translated Text",
-        lines=4,
-        interactive=False
+        placeholder="Your translation will appear here...",
+        lines=5,
+        show_copy_button=True
     )
 
-    copy_btn = gr.Button("📋 Copy Translation")
+    clear_button = gr.Button("🗑️ Clear")
 
-    translate_btn.click(
+    translate_button.click(
         fn=translate,
-        inputs=[input_text, source, target],
+        inputs=[
+            input_text,
+            source_language,
+            target_language
+        ],
         outputs=output_text
     )
 
-    swap_btn.click(
+    swap_button.click(
         fn=swap_languages,
-        inputs=[source, target],
-        outputs=[source, target]
+        inputs=[
+            source_language,
+            target_language
+        ],
+        outputs=[
+            source_language,
+            target_language
+        ]
     )
 
-    clear_btn.click(
-        fn=clear_all,
+    clear_button.click(
+        fn=clear_fields,
         inputs=[],
-        outputs=[input_text, output_text]
+        outputs=[
+            input_text,
+            output_text,
+            source_language,
+            target_language
+        ]
     )
 
-    copy_btn.click(
-        fn=None,
-        inputs=output_text,
-        outputs=None,
-        js="(text) => { if(text) navigator.clipboard.writeText(text); }"
+    gr.Markdown(
+        """
+        ---
+        **Made with ❤️ | BhashaBridge AI**
+        """
     )
 
-demo.launch(
-    server_name="0.0.0.0",
-    server_port=int(os.environ.get("PORT", 7860))
-)
+
+# Launch application
+if __name__ == "__main__":
+    demo.launch(
+        server_name="0.0.0.0",
+        server_port=10000
+    )
