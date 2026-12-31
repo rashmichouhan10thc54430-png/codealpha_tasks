@@ -1,6 +1,3 @@
-
-import os
-import requests
 import gradio as gr
 
 languages = {
@@ -15,45 +12,9 @@ languages = {
     "Bengali": "bn"
 }
 
-def translate_text(text, source, target):
-    url = "https://translate.googleapis.com/translate_a/single"
-
-    params = {
-        "client": "gtx",
-        "sl": source,
-        "tl": target,
-        "dt": "t",
-        "q": text
-    }
-
-    try:
-        response = requests.get(
-            url,
-            params=params,
-            headers={"User-Agent": "Mozilla/5.0"},
-            timeout=20
-        )
-        response.raise_for_status()
-        data = response.json()
-
-        result = "".join(
-            part[0] for part in data[0]
-            if part and part[0]
-        )
-
-        return result if result else "Translation unavailable."
-
-    except Exception as e:
-        print("Translation Error:", repr(e))
-        return f"Translation Error: {e}"
-
-
 def translate(input_text, source, target):
     if not input_text.strip():
         return "Please enter some text."
-
-    if source == target:
-        return input_text
 
     return translate_text(
         input_text,
@@ -61,16 +22,13 @@ def translate(input_text, source, target):
         languages[target]
     )
 
-
 def swap_languages(source, target):
     return target, source
-
 
 def clear_all():
     return "", ""
 
-
-with gr.Blocks() as demo:
+with gr.Blocks(theme=gr.themes.Soft()) as demo:
 
     gr.Markdown("""
     # 🌍 BhashaBridge AI
@@ -139,11 +97,4 @@ with gr.Blocks() as demo:
         js="(text) => { if(text) navigator.clipboard.writeText(text); }"
     )
 
-
-if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 10000))
-    demo.launch(
-        server_name="0.0.0.0",
-        server_port=port,
-        theme=gr.themes.Soft()
-    )
+demo.launch(share=True)
