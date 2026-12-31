@@ -1,8 +1,10 @@
  
-import gradio as gr
-import requests
 
-# Available languages
+import os
+import requests
+import gradio as gr
+
+# Supported languages
 languages = {
     "Auto Detect": "auto",
     "English": "en",
@@ -17,7 +19,6 @@ languages = {
 }
 
 
-# Translation function
 def translate_text(text, source, target):
 
     if not text.strip():
@@ -26,22 +27,23 @@ def translate_text(text, source, target):
     if source == target:
         return text
 
-    url = "https://translate.googleapis.com/translate_a/single"
-
-    params = {
-        "client": "gtx",
-        "sl": source,
-        "tl": target,
-        "dt": "t",
-        "q": text
-    }
-
+    # First translation service: Google Translate
     try:
+        url = "https://translate.googleapis.com/translate_a/single"
+
+        params = {
+            "client": "gtx",
+            "sl": source,
+            "tl": target,
+            "dt": "t",
+            "q": text
+        }
+
         response = requests.get(
             url,
             params=params,
             headers={"User-Agent": "Mozilla/5.0"},
-            timeout=30
+            timeout=20
         )
 
         response.raise_for_status()
@@ -50,30 +52,64 @@ def translate_text(text, source, target):
         translated_text = "".join(
             part[0]
             for part in data[0]
-            if part[0]
+            if part and part[0]
         )
 
         if translated_text:
             return translated_text
 
-        return "Translation unavailable. Please try again."
+    except requests.exceptions.RequestException:
+        pass
 
-    except requests.exceptions.Timeout:
-        return "Request timed out. Please try again."
+    except (ValueError, TypeError, IndexError, KeyError):
+        pass
 
- except requests.exceptions.RequestException as e:
-    return f"Translation service error: {str(e)}"
-        return "Translation service is temporarily unavailable."
+    # Second translation service: MyMemory
+    if source != "auto":
+        try:
+            url = "https://api.mymemory.translated.net/get"
 
-    except Exception as e:
-        return f"Error: {str(e)}"
+            params = {
+                "q": text,
+                "langpair": f"{source}|{target}"
+            }
+
+            response = requests.get(
+                url,
+                params=params,
+                timeout=20
+            )
+
+            response.raise_for_status()
+            data = response.json()
+
+            if data.get("responseStatus") == 200:
+                translated_text = data.get(
+                    "responseData", {}
+                ).get("translatedText", "")
+
+                if translated_text:
+                    return translated_text
+
+        except requests.exceptions.RequestException:
+            pass
+
+        except (ValueError, TypeError, KeyError):
+            pass
+
+    return (
+        "Translation service is unavailable right now. "
+        "Please try again later."
+    )
 
 
-# Main translation function
 def translate(input_text, source, target):
 
-    if not input_text.strip():
+    if not input_text or not input_text.strip():
         return "Please enter some text first."
+
+    if not source or not target:
+        return "Please select both languages."
 
     return translate_text(
         input_text,
@@ -82,7 +118,6 @@ def translate(input_text, source, target):
     )
 
 
-# Swap languages
 def swap_languages(source, target):
 
     if source == "Auto Detect":
@@ -91,14 +126,14 @@ def swap_languages(source, target):
     return target, source
 
 
-# Clear all fields
 def clear_fields():
 
-    return "", "", "English", "Hindi"
+    return "", "", "Auto Detect", "Hindi"
 
 
-# Gradio interface
-with gr.Blocks() as demo:
+with gr.Blocks(
+    title="BhashaBridge AI"
+) as demo:
 
     gr.Markdown(
         """
@@ -112,45 +147,53 @@ with gr.Blocks() as demo:
 
     with gr.Row():
 
-        source_language = gr.Dropdown(
+        source_dropdown = gr.Dropdown(
             choices=list(languages.keys()),
-            value="English",
-            label="Source Language"
+            value="Auto Detect",
+            label="Translate From"
         )
 
-        swap_button = gr.Button("🔄 Swap Languages")
-
-        target_language = gr.Dropdown(
+        target_dropdown = gr.Dropdown(
             choices=list(languages.keys()),
             value="Hindi",
-            label="Target Language"
+            label="Translate To"
         )
 
-    input_text = gr.Textbox(
-        label="Enter Your Text",
-        placeholder="Type your text here...",
-        lines=5
-    )
+    with gr.Row():
 
-    translate_button = gr.Button(
-        "🌐 Translate Now",
-        variant="primary"
-    )
+        input_text = gr.Textbox(
+            label="Enter Your Text",
+            placeholder="Type your text here...",
+            lines=5
+        )
 
-    output_text = gr.Textbox(
-        label="Translated Text",
-        placeholder="Your translation will appear here...",
-        lines=5,
-    )
+        output_text = gr.Textbox(
+            label="Translated Text",
+            placeholder="Your translation will appear here...",
+            lines=5
+        )
 
-    clear_button = gr.Button("🗑️ Clear")
+    with gr.Row():
+
+        translate_button = gr.Button(
+            "🌐 Translate",
+            variant="primary"
+        )
+
+        swap_button = gr.Button(
+            "🔄 Swap Languages"
+        )
+
+        clear_button = gr.Button(
+            "🗑️ Clear"
+        )
 
     translate_button.click(
         fn=translate,
         inputs=[
             input_text,
-            source_language,
-            target_language
+            source_dropdown,
+            target_dropdown
         ],
         outputs=output_text
     )
@@ -158,12 +201,12 @@ with gr.Blocks() as demo:
     swap_button.click(
         fn=swap_languages,
         inputs=[
-            source_language,
-            target_language
+            source_dropdown,
+            target_dropdown
         ],
         outputs=[
-            source_language,
-            target_language
+            source_dropdown,
+            target_dropdown
         ]
     )
 
@@ -173,22 +216,24 @@ with gr.Blocks() as demo:
         outputs=[
             input_text,
             output_text,
-            source_language,
-            target_language
+            source_dropdown,
+            target_dropdown
         ]
     )
 
     gr.Markdown(
         """
         ---
-        **Made with ❤️ | BhashaBridge AI**
+        **BhashaBridge AI** | Breaking Language Barriers 🌍
         """
     )
 
 
-# Launch application
 if __name__ == "__main__":
+
+    port = int(os.environ.get("PORT", 10000))
+
     demo.launch(
         server_name="0.0.0.0",
-        server_port=10000
+        server_port=port
     )
