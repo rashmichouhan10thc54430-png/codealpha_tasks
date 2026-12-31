@@ -61,7 +61,8 @@ def translate_text(text, source, target):
     except requests.exceptions.Timeout:
         return "Request timed out. Please try again."
 
-    except requests.exceptions.RequestException:
+ except requests.exceptions.RequestException as e:
+    return f"Translation service error: {str(e)}"
         return "Translation service is temporarily unavailable."
 
     except Exception as e:
