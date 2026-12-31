@@ -140,7 +140,6 @@ with gr.Blocks() as demo:
         label="Translated Text",
         placeholder="Your translation will appear here...",
         lines=5,
-        show_copy_button=True
     )
 
     clear_button = gr.Button("🗑️ Clear")
