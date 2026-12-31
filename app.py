@@ -27,7 +27,7 @@ def translate_text(text, source, target):
     if source == target:
         return text
 
-    # First translation service: Google Translate
+    # First service: Google Translate
     try:
         url = "https://translate.googleapis.com/translate_a/single"
 
@@ -58,13 +58,13 @@ def translate_text(text, source, target):
         if translated_text:
             return translated_text
 
-   except requests.exceptions.RequestException as e:
-    print("Translation API Error:", e)
+    except requests.exceptions.RequestException as e:
+        print("Google API Error:", repr(e))
 
-   except (ValueError, TypeError, IndexError, KeyError) as e:
-    print("Translation Response Error:", e)
+    except (ValueError, TypeError, IndexError, KeyError) as e:
+        print("Google Response Error:", repr(e))
 
-    # Second translation service: MyMemory
+    # Second service: MyMemory
     if source != "auto":
         try:
             url = "https://api.mymemory.translated.net/get"
@@ -91,13 +91,16 @@ def translate_text(text, source, target):
                 if translated_text:
                     return translated_text
 
-        except requests.exceptions.RequestException:
-            pass
+            print("MyMemory API Error:", data)
 
-        except (ValueError, TypeError, KeyError):
-            pass
+        except requests.exceptions.RequestException as e:
+            print("MyMemory Request Error:", repr(e))
 
-    return (
+        except (ValueError, TypeError, KeyError) as e:
+            print("MyMemory Response Error:", repr(e))
+
+    return "Translation service is unavailable right now."
+ (
         "Translation service is unavailable right now. "
         "Please try again later."
     )
