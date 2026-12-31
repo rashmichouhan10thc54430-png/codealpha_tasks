@@ -18,6 +18,7 @@ languages = {
     "Bengali": "bn"
 }
 
+
 def translate_text(text, source, target):
     url = "https://api.mymemory.translated.net/get"
 
@@ -28,17 +29,23 @@ def translate_text(text, source, target):
 
     try:
         response = requests.get(
-            url, params=params, timeout=20
+            url,
+            params=params,
+            timeout=30
         )
+        response.raise_for_status()
         data = response.json()
 
-        if data["responseStatus"] == 200:
+        if data.get("responseStatus") == 200:
             return data["responseData"]["translatedText"]
 
-        return "Translation unavailable. Please try again."
+        return (
+            "Translation API Error: "
+            + str(data.get("responseDetails", "Please try again later."))
+        )
 
     except Exception as e:
-        return f"Error: {e}"
+        return f"Translation Error: {e}"
 
 def translate(input_text, source, target):
     if not input_text.strip():
