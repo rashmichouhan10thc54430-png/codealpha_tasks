@@ -58,11 +58,11 @@ def translate_text(text, source, target):
         if translated_text:
             return translated_text
 
-    except requests.exceptions.RequestException:
-        pass
+   except requests.exceptions.RequestException as e:
+    print("Translation API Error:", e)
 
-    except (ValueError, TypeError, IndexError, KeyError):
-        pass
+   except (ValueError, TypeError, IndexError, KeyError) as e:
+    print("Translation Response Error:", e)
 
     # Second translation service: MyMemory
     if source != "auto":
